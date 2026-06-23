@@ -25,7 +25,7 @@ const infoBoardX = boardX + boardWidth + 50;
 const infoBoardY = boardY;
 
 const fps = 60;
-const gameTick = fps / 2;
+const gameTick = (fps / 2) + 10;
 
 // Coordinates of a square in a piece relative to its base square (0)
 const Dxdy = struct {
@@ -241,6 +241,17 @@ const pieces = [numPieces]Piece{
     .{ .coords = &pieceZ, .color = Color.purple},
 };
 
+// Helps align the next piece
+const centerOffset = [numPieces]Dxdy{
+    .{.dx = -(blockSide/2), .dy = blockSide*3},     // I
+    .{.dx = 0, .dy = blockSide*2},                  // J
+    .{.dx = -blockSide, .dy = blockSide*2},         // L
+    .{.dx = -blockSide, .dy = blockSide},           // O
+    .{.dx = -(blockSide/2), .dy = blockSide},       // S
+    .{.dx = -(blockSide/2), .dy = blockSide},       // T
+    .{.dx = -(blockSide/2), .dy = blockSide},       // Z
+};
+
 // The board grid with the color for each cell
 var board: [nRows][nCols]Color = undefined;
 
@@ -313,7 +324,11 @@ pub fn main() !void {
         if (blasted_rows != 0) {
             compactBoard();
             lines += blasted_rows;
+            score += blasted_rows * blasted_rows * nCols;
             blasted_rows = 0;
+            if (lines % 20 == 0) {
+                speed += 1;
+            }
             continue;
         }
 
@@ -387,10 +402,11 @@ fn drawNextPiece(fontSize: i32) void {
     const piece = &pieces[next_piece];
     const color = piece.color;
     const coords = piece.coords[0];
-    const baseX: i32 = infoBoardX + (infoBoardWidth / 2) - 20;
-    const baseY: i32 = infoBoardY + 100;
 
     drawInfoHeader(infoBoardY + 20, "Next", fontSize);
+
+    const baseX: i32 = infoBoardX + (infoBoardWidth / 2) + @as(i32,centerOffset[next_piece].dx);
+    const baseY: i32 = infoBoardY + fontSize + 40 + @as(i32,centerOffset[next_piece].dy);
 
     for (coords) |d| {
         const x = baseX + d.dx * blockSide;
@@ -610,7 +626,6 @@ fn fixPiece() void {
             }
         }
     }
-    score += blasted_rows * blasted_rows * nCols;
 }
 
 fn blastRow(r: usize) void {
