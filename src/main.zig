@@ -316,15 +316,7 @@ pub fn main() !void {
         }
 
         if (game_over) {
-            rl.drawText("GAME OVER", 270, 250, 40, rl.Color.red);
-            const score_text = rl.textFormat("Final Score %d", .{score});
-            rl.drawText(score_text, 285, 310, 30, rl.Color.white);
-            rl.drawText("Press ENTER to play again or ESC to quit", 180, 360, 20, rl.Color.green);
-
-            if (rl.isKeyPressed(rl.KeyboardKey.enter)) {
-                game_over = false;
-                initGame();
-            }
+            game_over = gameOverScreen();
             continue;
         }
 
@@ -385,6 +377,7 @@ pub fn main() !void {
     }
 }
 
+/// Display help
 fn helpScreen() bool {
     var row: i32 = 2;
     const fontSize = 20;
@@ -429,6 +422,22 @@ fn helpScreen() bool {
     return help_mode;
 }
 
+/// Display "Game Over" message
+fn gameOverScreen() bool {
+    rl.drawText("GAME OVER", 270, 250, 40, rl.Color.red);
+    const score_text = rl.textFormat("Final Score %d", .{score});
+    rl.drawText(score_text, 285, 310, 30, rl.Color.white);
+    rl.drawText("Press ENTER to play again or ESC to quit", 180, 360, 20, rl.Color.green);
+
+    var over = true;
+    if (rl.isKeyPressed(rl.KeyboardKey.enter)) {
+        over = false;
+        initGame();
+    }
+
+    return over;
+}
+
 fn drawTtyCol(text: [:0]const u8, row: i32, col: i32, fontSize: i32) void {
     const y = row * (fontSize + 5);     // 5 pixels between lines
     const x = col * (screenWidth / 4);  // 4 columns
@@ -442,6 +451,7 @@ fn drawTtyCenter(text: [:0]const u8, row: i32, fontSize: i32, color: Color) void
     rl.drawText(text, x, y, fontSize, color);
 }
 
+/// Draw the info pane (score, speed, lines, paused)
 fn drawInfoBoard() void {
     const fontSize = 24;
     rl.drawRectangleLines(infoBoardX, infoBoardY, infoBoardWidth, infoBoardHeight, Color.gray);
@@ -468,6 +478,7 @@ fn drawInfoBoard() void {
     }
 }
 
+/// Draw a pane (header + value) in the info pane
 fn drawInfoPane(posY: i32, header: [:0]const u8, value: usize, fontSize: i32) void {
     drawInfoHeader(posY, header, fontSize);
     const value_text = rl.textFormat("%d", .{value});
@@ -477,12 +488,14 @@ fn drawInfoPane(posY: i32, header: [:0]const u8, value: usize, fontSize: i32) vo
     rl.drawText(value_text, x, y, fontSize, Color.white);
 }
 
+/// Draw a centered text in the info board
 fn drawInfoHeader(posY: i32, header: [:0]const u8, fontSize: i32) void {
     const len = rl.measureText(header, fontSize);
     const x = infoBoardX + @divTrunc(infoBoardWidth - len, 2);
     rl.drawText(header, x, posY, fontSize, Color.white);
 }
 
+/// Draw the next piece in the info board
 fn drawNextPiece(fontSize: i32) void {
     const piece = &pieces[next_piece];
     const color = piece.color;
@@ -500,6 +513,7 @@ fn drawNextPiece(fontSize: i32) void {
     }
 }
 
+/// Drow the main board grid
 fn drawBoard() void {
     var width: i32 = boardWidth;
     var height: i32 = boardHeight;
@@ -526,6 +540,7 @@ fn drawBoard() void {
     }
 }
 
+/// Draw the board (i.e. fixed) pieces
 fn drawBoardPieces() void {
     var r: i32 = maxRow;
 
@@ -549,6 +564,7 @@ inline fn cellNotEmpty(r: usize, c: usize) bool {
     return @as(u32,@bitCast(board[r][c])) != @as(u32,@bitCast(coBoard));
 }
 
+/// Draw the falling piece
 fn drawFallingPiece(shadow: bool) void {
     const piece = &pieces[falling_piece];
     const color = piece.color;
@@ -568,15 +584,7 @@ fn drawFallingPiece(shadow: bool) void {
     }
 }
 
-fn shadowColor(color: Color) Color {
-    // const r = color.r +| 100;
-    // const g = color.g +| 100;
-    // const b = color.b +| 100;
-    // return Color.init(r, g, b, color.a);
-    _ = color;
-    return coShadow;
-}
-
+/// Draw the "shadow" of the falling piece
 fn drawShadowPiece() void {
     const save_falling_row = falling_row;
 
@@ -589,11 +597,13 @@ fn drawShadowPiece() void {
     falling_row = save_falling_row;
 }
 
+/// Draw a regular (falling or next) piece square
 fn drawSquare(x: i32, y:i32, color: Color) void {
     rl.drawRectangle(x, y, blockSide, blockSide, color);
     rl.drawRectangleLines(x, y, blockSide, blockSide, Color.black);
 }
 
+/// Draw a shadow square (only borders)
 fn drawShadowSquare(x: i32, y:i32, color: Color) void {
     rl.drawRectangle(x, y, blockSide, blockSide, coBoard);
     const rec = rl.Rectangle.init(@floatFromInt(x), @floatFromInt(y), blockSide, blockSide);
@@ -601,10 +611,12 @@ fn drawShadowSquare(x: i32, y:i32, color: Color) void {
     // rl.drawRectangleLines(x, y, blockSide, blockSide, color);
 }
 
+/// Rotate the falling piece (i.e. select the next orientation)
 fn rotatePiece() void {
     falling_orientation = (falling_orientation + 1) % 4;
 }
 
+/// Check if the falling piece can move 1 column to the left
 fn canMoveLeft() bool {
     const piece = &pieces[falling_piece];
     const coords = piece.coords[falling_orientation];
@@ -617,6 +629,7 @@ fn canMoveLeft() bool {
     return true;
 }
 
+/// Check if the falling piece can move 1 column to the right
 fn canMoveRight() bool {
     const piece = &pieces[falling_piece];
     const coords = piece.coords[falling_orientation];
@@ -629,6 +642,7 @@ fn canMoveRight() bool {
     return true;
 }
 
+/// Check if there's room for the falling piece to be moved down 1 row
 fn canMoveDown() bool {
     const piece = &pieces[falling_piece];
     const coords = piece.coords[falling_orientation];
@@ -651,6 +665,7 @@ fn canMoveDown() bool {
     return true;
 }
 
+/// Check if there's room for the falling piece to be rotated (right)
 fn canRotate() bool {
     const nextOrientation = (falling_orientation + 1) % 4;
     const piece = &pieces[falling_piece];
@@ -664,6 +679,7 @@ fn canRotate() bool {
     return true;
 }
 
+/// Check if there's room for a piece to start at the top
 fn canStart() bool {
     const piece = &pieces[falling_piece];
     const coords = piece.coords[falling_orientation];
@@ -688,6 +704,7 @@ inline fn asUsize(i: i32) usize {
     return @as(usize,@as(u32,@bitCast(i)));
 }
 
+/// Check if the user pressed any meaningful key
 fn checkKeys() void {
     if (rl.isKeyPressed(rl.KeyboardKey.up)) {
         if (canRotate()) {
@@ -722,12 +739,15 @@ fn checkKeys() void {
     }
 }
 
+/// Select the next piece to fall
 fn nextPiece() void {
     falling_piece = next_piece;
     next_piece = asUsize(rl.getRandomValue(0, numPieces - 1));
     falling_orientation = 0;
 }
 
+/// When a falling piece reaches its lowest possible row, its colors
+/// are copied to the board (fixed) and a new falling piece is chosen
 fn fixPiece() void {
     const piece = &pieces[falling_piece];
     const color = piece.color;
@@ -747,6 +767,7 @@ fn fixPiece() void {
     }
 }
 
+/// Blast (clear) a row that was just completed
 fn blastRow(r: usize) void {
     clearRow(r);
     blasted_rows += 1;
@@ -772,6 +793,7 @@ fn copyRow(dst: usize, src: usize) void {
     occupied_cols[dst] = occupied_cols[src];
 }
 
+/// Compact board after one or more rows were blasted
 fn compactBoard() void {
     var dst: usize = maxRow;
     var src: usize = maxRow;
@@ -820,6 +842,7 @@ fn compactBoard() void {
     }
 }
 
+/// Initialize the board to an empty game
 fn initGame() void {
     nextPiece();
     nextPiece();
