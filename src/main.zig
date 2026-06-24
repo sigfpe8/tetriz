@@ -283,12 +283,11 @@ var falling_col: i32 = 0;
 var falling_orientation: usize = 0;
 var hard_fall = false;
 var shadow_mode = false;
-var next_piece: usize = 0;
 
 // Game properties
+var next_piece: usize = 0;
 var paused = false;
 var show_help = true;
-// var dbg_paused = false;
 var speed: usize = 1;
 var score: usize = 0;
 var lines: usize = 0;
@@ -642,8 +641,8 @@ fn canMoveDown() bool {
         }
 
         if (r >= 0 and c >= 0) {
-            const ru = @as(usize,@as(u32,@bitCast(r)));
-            const cu = @as(usize,@as(u32,@bitCast(c)));
+            const ru = asUsize(r);
+            const cu = asUsize(c);
             if (cellNotEmpty(ru, cu)) {
                 return false;
             }
@@ -783,18 +782,24 @@ fn compactBoard() void {
     // Find first blasted row (bottom to top)
     while (occupied_cols[dst] != nCols) : (dst -= 1) {   // Skip non-blasted rows
         std.debug.assert(occupied_cols[dst] != 0);
-        if (dst == 0) {
-            return;
-        }
     }
 
+    // If only the first row was blasted, simply initialize it
+    // There is nothing to be moved down
+    if (dst == 0) {
+        initRow(0);
+        return;
+    }
+
+    // dst > 0
     src = dst - 1;
 
+    outer:
     while (true) {
         // Find next row to be moved down
         while (occupied_cols[src] == nCols) : (src -= 1) {  // Skip blasted rows
             if (src == 0) {
-                return;
+                break :outer;
             }
         }
 
@@ -808,6 +813,10 @@ fn compactBoard() void {
 
     while (dst > src) : (dst -= 1) {
         initRow(dst);
+    }
+
+    if (src == 0) {
+        initRow(0);
     }
 }
 
