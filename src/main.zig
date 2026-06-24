@@ -15,8 +15,24 @@ const boardWidth = blockSide * nCols;
 const boardHeight = blockSide * nRows;
 const boardX = (screenWidth - boardWidth) / 2 - 100;
 const boardY = (screenHeight - boardHeight) / 2;
-const coBoard = Color.dark_green;
+
+// Colors
+// const coBoard = Color.dark_green;
+const coBoard = Color.dark_gray;
 const coLines = Color.beige;
+// Colors from Wikipedia article about Tetris
+const coPieceI = Color.init(0, 198, 199, 255);
+const coPieceJ = Color.init(9, 0, 199, 255);
+const coPieceL = Color.init(198, 99, 0, 255);
+const coPieceO = Color.init(199, 198, 0, 255);
+const coPieceS = Color.init(1, 198, 3, 255);
+const coPieceT = Color.init(149, 0, 198, 255);
+const coPieceZ = Color.init(199, 6, 1, 255);
+
+// const coShadow = Color.init(163, 155, 134, 255);
+// const coShadow = Color.init(230, 218, 188, 255);
+// const coShadow = Color.init(215, 250, 177, 255);
+const coShadow = Color.light_gray;
 
 // Info board
 const infoBoardWidth = boardWidth - 100;
@@ -232,13 +248,13 @@ const Piece = struct {
 
 const numPieces = 7;
 const pieces = [numPieces]Piece{
-    .{ .coords = &pieceI, .color = Color.blue},
-    .{ .coords = &pieceJ, .color = Color.dark_blue},
-    .{ .coords = &pieceL, .color = Color.red},
-    .{ .coords = &pieceO, .color = Color.brown},
-    .{ .coords = &pieceS, .color = Color.magenta},
-    .{ .coords = &pieceT, .color = Color.yellow},
-    .{ .coords = &pieceZ, .color = Color.purple},
+    .{ .coords = &pieceI, .color = coPieceI},
+    .{ .coords = &pieceJ, .color = coPieceJ},
+    .{ .coords = &pieceL, .color = coPieceL},
+    .{ .coords = &pieceO, .color = coPieceO},
+    .{ .coords = &pieceS, .color = coPieceS},
+    .{ .coords = &pieceT, .color = coPieceT},
+    .{ .coords = &pieceZ, .color = coPieceZ},
 };
 
 // Helps align the next piece
@@ -266,10 +282,12 @@ var falling_row: i32 = 0;
 var falling_col: i32 = 0;
 var falling_orientation: usize = 0;
 var hard_fall = false;
+var shadow_mode = false;
 var next_piece: usize = 0;
 
 // Game properties
 var paused = false;
+var show_help = true;
 // var dbg_paused = false;
 var speed: usize = 1;
 var score: usize = 0;
@@ -293,6 +311,11 @@ pub fn main() !void {
 
         rl.clearBackground(rl.Color.black);
 
+        if (show_help) {
+            show_help = helpScreen();
+            continue;
+        }
+
         if (game_over) {
             rl.drawText("GAME OVER", 270, 250, 40, rl.Color.red);
             const score_text = rl.textFormat("Final Score %d", .{score});
@@ -309,7 +332,10 @@ pub fn main() !void {
         drawInfoBoard();
         drawBoard();
         drawBoardPieces();
-        drawFallingPiece();
+        if (shadow_mode) {
+            drawShadowPiece();
+        }
+        drawFallingPiece(false);
         // drawDebugText();
 
         // Handle "hard fall"
@@ -324,7 +350,12 @@ pub fn main() !void {
         if (blasted_rows != 0) {
             compactBoard();
             lines += blasted_rows;
-            score += blasted_rows * blasted_rows * nCols;
+            // Score more points if not in shadow mode (harder)
+            if (shadow_mode) {
+                score += blasted_rows * nCols;
+            } else {
+                score += blasted_rows * blasted_rows * nCols;
+            }
             blasted_rows = 0;
             if (lines % 20 == 0) {
                 speed += 1;
@@ -355,13 +386,62 @@ pub fn main() !void {
     }
 }
 
-// var dbgC: usize = 0;
-// var dbgR: usize = 0;
+fn helpScreen() bool {
+    var row: i32 = 2;
+    const fontSize = 20;
+    const left = 1;
+    const right = 2;
 
-// fn drawDebugText() void {
-//     const text = rl.textFormat("r=%d, c=%d", .{dbgR,dbgC});
-//     rl.drawText(text, 5, 5, 20, rl.Color.white);
-// }
+    drawTtyCenter("Tetriz Help", row, fontSize + 5, Color.yellow);
+    row += 3;
+
+    drawTtyCol("Left arrow", row, left, fontSize);
+    drawTtyCol("Move left", row, right, fontSize);
+    row += 1;
+    drawTtyCol("Right arrow", row, left, fontSize);
+    drawTtyCol("Move right", row, right, fontSize);
+    row += 1;
+    drawTtyCol("Up arrow", row, left, fontSize);
+    drawTtyCol("Rotate", row, right, fontSize);
+    row += 1;
+    drawTtyCol("Down arrow", row, left, fontSize);
+    drawTtyCol("Fast fall", row, right, fontSize);
+    row += 2;
+
+    drawTtyCol("  H", row, left, fontSize);
+    drawTtyCol("Display help", row, right, fontSize);
+    row += 1;
+    drawTtyCol("  P", row, left, fontSize);
+    drawTtyCol("Toggle pause", row, right, fontSize);
+    row += 1;
+    drawTtyCol("  S", row, left, fontSize);
+    drawTtyCol("Toggle shadow", row, right, fontSize);
+    row += 1;
+    drawTtyCol("ESC", row, left, fontSize);
+    drawTtyCol("Quit game", row, right, fontSize);
+    row += 3;
+
+    drawTtyCenter("Press ENTER to play", row, fontSize, Color.green);
+
+    var help_mode = true;
+    if (rl.isKeyPressed(rl.KeyboardKey.enter)) {
+        help_mode = false;
+    }
+    return help_mode;
+}
+
+fn drawTtyCol(text: [:0]const u8, row: i32, col: i32, fontSize: i32) void {
+    const y = row * (fontSize + 5);     // 5 pixels between lines
+    const x = col * (screenWidth / 4);  // 4 columns
+    rl.drawText(text, x, y, fontSize, Color.white);
+}
+
+fn drawTtyCenter(text: [:0]const u8, row: i32, fontSize: i32, color: Color) void {
+    const len = rl.measureText(text, fontSize);
+    const y = row * (fontSize + 5);     // 5 pixels between lines
+    const x = @divTrunc(screenWidth - len, 2);
+    rl.drawText(text, x, y, fontSize, color);
+}
 
 fn drawInfoBoard() void {
     const fontSize = 24;
@@ -411,8 +491,9 @@ fn drawNextPiece(fontSize: i32) void {
     for (coords) |d| {
         const x = baseX + d.dx * blockSide;
         const y = baseY + d.dy * blockSide;
-        rl.drawRectangle(x, y, blockSide, blockSide, color);
-        rl.drawRectangleLines(x, y, blockSide, blockSide, rl.Color.black);
+        drawSquare(x, y, color);
+        // rl.drawRectangle(x, y, blockSide, blockSide, color);
+        // rl.drawRectangleLines(x, y, blockSide, blockSide, rl.Color.black);
     }
 }
 
@@ -465,9 +546,9 @@ inline fn cellNotEmpty(r: usize, c: usize) bool {
     return @as(u32,@bitCast(board[r][c])) != @as(u32,@bitCast(coBoard));
 }
 
-fn drawFallingPiece() void {
+fn drawFallingPiece(shadow: bool) void {
     const piece = &pieces[falling_piece];
-    const color = piece.color;
+    const color = if (shadow) shadowColor(piece.color) else piece.color;
     const coords = piece.coords[falling_orientation];
     for (coords) |d| {
         const r = falling_row + d.dy;
@@ -475,10 +556,46 @@ fn drawFallingPiece() void {
         if (r >= 0 and r < nRows and c >= 0 and c < nCols) {
             const x = boardX + c * blockSide;
             const y = boardY + r * blockSide;
-            rl.drawRectangle(x, y, blockSide, blockSide, color);
-            rl.drawRectangleLines(x, y, blockSide, blockSide, rl.Color.black);
+            drawSquare(x, y, color);
+            // rl.drawRectangle(x, y, blockSide, blockSide, color);
+            // rl.drawRectangleLines(x, y, blockSide, blockSide, rl.Color.black);
         }
     }
+}
+
+fn shadowColor(color: Color) Color {
+    // const r = color.r +| 100;
+    // const g = color.g +| 100;
+    // const b = color.b +| 100;
+    // return Color.init(r, g, b, color.a);
+    _ = color;
+    return coShadow;
+    // const r = color.r/4 *| 16;
+    // const g = color.g/4 *| 16;
+    // const b = color.b/4 *| 16;
+    // const r = coBoard.r +| 168;
+    // const g = coBoard.g +| 168;
+    // const b = coBoard.b +| 168;
+    // return Color.init(r, g, b, 255);
+    // return Color.init(255,255, 255, 128+32);
+    // return Color.init(0, 0, 0, 0);
+}
+
+fn drawShadowPiece() void {
+    const save_falling_row = falling_row;
+
+    while (canMoveDown()) {
+        falling_row += 1;
+    }
+
+    drawFallingPiece(true);
+
+    falling_row = save_falling_row;
+}
+
+fn drawSquare(x: i32, y:i32, color: Color) void {
+    rl.drawRectangle(x, y, blockSide, blockSide, color);
+    rl.drawRectangleLines(x, y, blockSide, blockSide, Color.black);
 }
 
 fn rotatePiece() void {
@@ -591,14 +708,15 @@ fn checkKeys() void {
         }
         return;
     }
+    if (rl.isKeyPressed(rl.KeyboardKey.h)) {
+        show_help = true;
+    }
+    if (rl.isKeyPressed(rl.KeyboardKey.s)) {
+        shadow_mode = !shadow_mode;
+    }
     if (rl.isKeyPressed(rl.KeyboardKey.p)) {
         paused = !paused;
     }
-}
-
-fn choosePiece() usize {
-    const next = rl.getRandomValue(0, numPieces - 1);
-    return asUsize(next);
 }
 
 fn nextPiece() void {
@@ -614,8 +732,6 @@ fn fixPiece() void {
     for (coords) |d| {
         const r = asUsize(falling_row + d.dy);
         const c = asUsize(falling_col + d.dx);
-        // dbgR = r;
-        // dbgC = c;
         if (r < nRows) {
             occupied_cols[r] += 1;
             if (c < nCols) {
@@ -707,11 +823,4 @@ fn initGame() void {
     for (&occupied_cols) |*col| {
         col.* = 0;
     }
-
-    // const r = maxRow;
-
-    // board[r][5] = rl.Color.blue;
-    // board[r][6] = rl.Color.blue;
-    // board[r][7] = rl.Color.blue;
-    // occupied_cols[r] = 3;
 }
