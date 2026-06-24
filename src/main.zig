@@ -461,6 +461,12 @@ fn drawInfoBoard() void {
     // Lines
     y += fontSize * 3 + 2;  // Spacing between vertical panes
     drawInfoPane(y, "Lines", lines, fontSize);
+
+    // Paused?
+    if (paused) {
+        y += fontSize * 3 + 2;  // Spacing between vertical panes
+        drawInfoHeader(y, "Paused", fontSize);
+    }
 }
 
 fn drawInfoPane(posY: i32, header: [:0]const u8, value: usize, fontSize: i32) void {
@@ -492,8 +498,6 @@ fn drawNextPiece(fontSize: i32) void {
         const x = baseX + d.dx * blockSide;
         const y = baseY + d.dy * blockSide;
         drawSquare(x, y, color);
-        // rl.drawRectangle(x, y, blockSide, blockSide, color);
-        // rl.drawRectangleLines(x, y, blockSide, blockSide, rl.Color.black);
     }
 }
 
@@ -548,7 +552,7 @@ inline fn cellNotEmpty(r: usize, c: usize) bool {
 
 fn drawFallingPiece(shadow: bool) void {
     const piece = &pieces[falling_piece];
-    const color = if (shadow) shadowColor(piece.color) else piece.color;
+    const color = piece.color;
     const coords = piece.coords[falling_orientation];
     for (coords) |d| {
         const r = falling_row + d.dy;
@@ -556,9 +560,11 @@ fn drawFallingPiece(shadow: bool) void {
         if (r >= 0 and r < nRows and c >= 0 and c < nCols) {
             const x = boardX + c * blockSide;
             const y = boardY + r * blockSide;
-            drawSquare(x, y, color);
-            // rl.drawRectangle(x, y, blockSide, blockSide, color);
-            // rl.drawRectangleLines(x, y, blockSide, blockSide, rl.Color.black);
+            if (!shadow) {
+                drawSquare(x, y, color);
+            } else {
+                drawShadowSquare(x, y, color);
+            }
         }
     }
 }
@@ -570,15 +576,6 @@ fn shadowColor(color: Color) Color {
     // return Color.init(r, g, b, color.a);
     _ = color;
     return coShadow;
-    // const r = color.r/4 *| 16;
-    // const g = color.g/4 *| 16;
-    // const b = color.b/4 *| 16;
-    // const r = coBoard.r +| 168;
-    // const g = coBoard.g +| 168;
-    // const b = coBoard.b +| 168;
-    // return Color.init(r, g, b, 255);
-    // return Color.init(255,255, 255, 128+32);
-    // return Color.init(0, 0, 0, 0);
 }
 
 fn drawShadowPiece() void {
@@ -596,6 +593,13 @@ fn drawShadowPiece() void {
 fn drawSquare(x: i32, y:i32, color: Color) void {
     rl.drawRectangle(x, y, blockSide, blockSide, color);
     rl.drawRectangleLines(x, y, blockSide, blockSide, Color.black);
+}
+
+fn drawShadowSquare(x: i32, y:i32, color: Color) void {
+    rl.drawRectangle(x, y, blockSide, blockSide, coBoard);
+    const rec = rl.Rectangle.init(@floatFromInt(x), @floatFromInt(y), blockSide, blockSide);
+    rl.drawRectangleLinesEx(rec, 3.0, color);
+    // rl.drawRectangleLines(x, y, blockSide, blockSide, color);
 }
 
 fn rotatePiece() void {
