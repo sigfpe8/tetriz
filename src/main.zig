@@ -17,8 +17,8 @@ const boardX = (screenWidth - boardWidth) / 2 - 100;
 const boardY = (screenHeight - boardHeight) / 2;
 
 // Colors
-// const coBoard = Color.dark_green;
-const coBoard = Color.dark_gray;
+const coBoard = Color.dark_green;
+// const coBoard = Color.dark_gray;
 const coLines = Color.beige;
 // Colors from Wikipedia article about Tetris
 const coPieceI = Color.init(0, 198, 199, 255);
