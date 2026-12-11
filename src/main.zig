@@ -19,6 +19,7 @@ const boardY = (screenHeight - boardHeight) / 2;
 // Colors
 const coBoard = Color.dark_green;
 // const coBoard = Color.dark_gray;
+const coBoardInt = rl.colorToInt(coBoard);
 const coLines = Color.beige;
 // Colors from Wikipedia article about Tetris
 const coPieceI = Color.init(0, 198, 199, 255);
@@ -561,7 +562,7 @@ fn drawBoardPieces() void {
 }
 
 inline fn cellNotEmpty(r: usize, c: usize) bool {
-    return @as(u32,@bitCast(board[r][c])) != @as(u32,@bitCast(coBoard));
+    return rl.colorToInt(board[r][c]) != coBoardInt;
 }
 
 /// Draw the falling piece
